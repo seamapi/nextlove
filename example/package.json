@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "axios": "^0.34.0",
-    "next": "^16.4.1",
+    "next": "^16.5.2",
     "nextlove": "file:..",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
