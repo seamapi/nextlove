@@ -20,7 +20,7 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "axios": "^0.34.0",
+    "axios": "^0.36.0",
     "next": "^16.5.2",
     "nextlove": "file:..",
     "react": "^19.0.0",
