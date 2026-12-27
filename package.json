@@ -1,6 +1,6 @@
 {
   "name": "nextlove",
-  "version": "4.5.5",
+  "version": "4.5.6",
   "description": "Enhanced Next.js API types, OpenAPI generation and utilities.",
   "type": "module",
   "main": "./index.js",
