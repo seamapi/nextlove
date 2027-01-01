@@ -34,7 +34,7 @@ import dedent from "dedent"
 import {
   getTypeName,
   getDef,
-  getLiteralValue,
+  getLiteralValues,
   getShape,
   getArrayType,
   getEnumValues,
@@ -148,7 +148,7 @@ function parseDescription(description: string): ParsedDescription {
   return output
 }
 
-type LiteralType = string | number | boolean
+type LiteralType = string | number | bigint | boolean | null | undefined
 
 type ZodToTsOptions = {
   /** @deprecated use `nativeEnums` instead */
@@ -277,25 +277,58 @@ const zodToTsNode = (
     }
     case "ZodLiteral": {
       // z.literal('hi') -> 'hi'
-      let literal: ts.LiteralExpression | ts.BooleanLiteral
+      // z.literal(['a', 'b']) -> 'a' | 'b' (zod 4)
+      const literalNodes = getLiteralValues(zod).map(
+        (literalValue: LiteralType): ts.TypeNode => {
+          switch (typeof literalValue) {
+            case "number": {
+              // negative numbers are a minus sign in front of a numeric literal
+              return f.createLiteralTypeNode(
+                literalValue < 0
+                  ? f.createPrefixUnaryExpression(
+                      SyntaxKind.MinusToken,
+                      f.createNumericLiteral(-literalValue)
+                    )
+                  : f.createNumericLiteral(literalValue)
+              )
+            }
+            case "bigint": {
+              return f.createLiteralTypeNode(
+                literalValue < 0n
+                  ? f.createPrefixUnaryExpression(
+                      SyntaxKind.MinusToken,
+                      f.createBigIntLiteral(`${-literalValue}n`)
+                    )
+                  : f.createBigIntLiteral(`${literalValue}n`)
+              )
+            }
+            case "boolean": {
+              return f.createLiteralTypeNode(
+                literalValue === true ? f.createTrue() : f.createFalse()
+              )
+            }
+            case "undefined": {
+              return f.createKeywordTypeNode(SyntaxKind.UndefinedKeyword)
+            }
+            default: {
+              if (literalValue === null) {
+                return f.createLiteralTypeNode(f.createNull())
+              }
+              return f.createLiteralTypeNode(
+                f.createStringLiteral(literalValue)
+              )
+            }
+          }
+        }
+      )
 
-      const literalValue = getLiteralValue(zod) as LiteralType
-      switch (typeof literalValue) {
-        case "number": {
-          literal = f.createNumericLiteral(literalValue)
-          break
-        }
-        case "boolean": {
-          literal = literalValue === true ? f.createTrue() : f.createFalse()
-          break
-        }
-        default: {
-          literal = f.createStringLiteral(literalValue)
-          break
-        }
+      // z.literal([]) matches nothing
+      if (literalNodes.length === 0) {
+        return f.createKeywordTypeNode(SyntaxKind.NeverKeyword)
       }
-
-      return f.createLiteralTypeNode(literal)
+      return literalNodes.length === 1
+        ? literalNodes[0]
+        : f.createUnionTypeNode(literalNodes)
     }
     case "ZodObject": {
       const shape = getShape(zod) || {}

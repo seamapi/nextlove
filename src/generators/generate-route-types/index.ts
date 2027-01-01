@@ -8,6 +8,8 @@ import {
   getEffectsSchema,
   getInnerType,
   getShape,
+  getDef,
+  isZodV4,
 } from "../../lib/zod-compat.js"
 
 interface GenerateRouteTypesOpts {
@@ -41,11 +43,6 @@ export const generateRouteTypes = async (opts: GenerateRouteTypesOpts) => {
   const routeDefs: string[] = []
   for (const [_, { route, routeSpec, setupParams }] of filteredRoutes) {
     const maxDuration = routeSpec.maxDuration ?? setupParams.maxDuration
-    const queryKeys = Object.keys(
-      routeSpec.queryParams ? getShape(routeSpec.queryParams) ?? {} : {}
-    )
-    const pathParameters = queryKeys.filter((key) => route.includes(`[${key}]`))
-
     // queryParams might be a ZodEffects or ZodOptional in some cases
     let queryParams: ZodTypeAny | undefined = routeSpec.queryParams
     while (queryParams) {
@@ -66,11 +63,26 @@ export const generateRouteTypes = async (opts: GenerateRouteTypesOpts) => {
       break
     }
 
+    const queryKeys = Object.keys(
+      queryParams ? getShape(queryParams) ?? {} : {}
+    )
+    const pathParameters = queryKeys.filter((key) => route.includes(`[${key}]`))
+
     if (
       queryParams &&
+      pathParameters.length > 0 &&
       "omit" in queryParams &&
       typeof (queryParams as any).omit === "function"
     ) {
+      // Since zod 4.3, omit() throws on object schemas with refinements
+      // (refine/superRefine). Refinements don't affect the generated type,
+      // so drop them before omitting.
+      if (isZodV4(queryParams) && getDef(queryParams).checks?.length) {
+        queryParams = (queryParams as any).clone({
+          ...getDef(queryParams),
+          checks: [],
+        })
+      }
       queryParams = (queryParams as any).omit(
         Object.fromEntries(pathParameters.map((param) => [param, true]))
       )
