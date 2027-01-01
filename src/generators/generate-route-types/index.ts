@@ -43,11 +43,6 @@ export const generateRouteTypes = async (opts: GenerateRouteTypesOpts) => {
   const routeDefs: string[] = []
   for (const [_, { route, routeSpec, setupParams }] of filteredRoutes) {
     const maxDuration = routeSpec.maxDuration ?? setupParams.maxDuration
-    const queryKeys = Object.keys(
-      routeSpec.queryParams ? getShape(routeSpec.queryParams) ?? {} : {}
-    )
-    const pathParameters = queryKeys.filter((key) => route.includes(`[${key}]`))
-
     // queryParams might be a ZodEffects or ZodOptional in some cases
     let queryParams: ZodTypeAny | undefined = routeSpec.queryParams
     while (queryParams) {
@@ -67,6 +62,11 @@ export const generateRouteTypes = async (opts: GenerateRouteTypesOpts) => {
       }
       break
     }
+
+    const queryKeys = Object.keys(
+      queryParams ? getShape(queryParams) ?? {} : {}
+    )
+    const pathParameters = queryKeys.filter((key) => route.includes(`[${key}]`))
 
     if (
       queryParams &&
