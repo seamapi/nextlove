@@ -8,6 +8,8 @@ import {
   getEffectsSchema,
   getInnerType,
   getShape,
+  getDef,
+  isZodV4,
 } from "../../lib/zod-compat.js"
 
 interface GenerateRouteTypesOpts {
@@ -68,9 +70,19 @@ export const generateRouteTypes = async (opts: GenerateRouteTypesOpts) => {
 
     if (
       queryParams &&
+      pathParameters.length > 0 &&
       "omit" in queryParams &&
       typeof (queryParams as any).omit === "function"
     ) {
+      // Since zod 4.3, omit() throws on object schemas with refinements
+      // (refine/superRefine). Refinements don't affect the generated type,
+      // so drop them before omitting.
+      if (isZodV4(queryParams) && getDef(queryParams).checks?.length) {
+        queryParams = (queryParams as any).clone({
+          ...getDef(queryParams),
+          checks: [],
+        })
+      }
       queryParams = (queryParams as any).omit(
         Object.fromEntries(pathParameters.map((param) => [param, true]))
       )
