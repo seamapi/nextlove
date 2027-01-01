@@ -185,6 +185,20 @@ export function getLiteralValue(schema: ZodTypeAny): any {
 }
 
 /**
+ * Get all literal values from a ZodLiteral.
+ * Zod 4 allows several values, e.g. z.literal(["a", "b"]).
+ */
+export function getLiteralValues(schema: ZodTypeAny): any[] {
+  const def = getDef(schema)
+  // Zod 4: values is an array
+  if (Array.isArray(def?.values)) {
+    return def.values
+  }
+  // Zod 3: value is a single value
+  return [def?.value]
+}
+
+/**
  * Get the default value from a ZodDefault
  */
 export function getDefaultValue(schema: ZodTypeAny): any {

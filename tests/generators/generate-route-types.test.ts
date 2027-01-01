@@ -94,3 +94,41 @@ test("plain query params still drop the path parameter", async (t) => {
   t.regex(out, /queryParams: \{ a\?: /)
   t.notRegex(out, /queryParams: \{ id/)
 })
+
+const literalOut = async (t: Teardown, literal: string) => {
+  const out = await generate(
+    t,
+    "/lit",
+    `queryParams: z.object({ v: ${literal} }),`
+  )
+  return /queryParams: \{ v\??: (.*?) \} jsonBody/.exec(out)?.[1]
+}
+
+test("literal: negative number", async (t) => {
+  t.is(await literalOut(t, "z.literal(-1)"), "-1")
+})
+
+test("literal: positive number and string are unchanged", async (t) => {
+  t.is(await literalOut(t, "z.literal(2)"), "2")
+  t.is(await literalOut(t, 'z.literal("hi")'), '"hi"')
+})
+
+test("literal: null", async (t) => {
+  t.is(await literalOut(t, "z.literal(null)"), "null")
+})
+
+test("literal: multiple values", async (t) => {
+  t.is(await literalOut(t, 'z.literal(["a", "b"])'), '"a" | "b"')
+})
+
+test("literal: undefined does not crash", async (t) => {
+  t.is(await literalOut(t, "z.literal(undefined)"), "undefined")
+})
+
+test("literal: bigint does not crash", async (t) => {
+  t.is(await literalOut(t, "z.literal(5n)"), "5n")
+})
+
+test("literal: empty list matches nothing", async (t) => {
+  t.is(await literalOut(t, "z.literal([])"), "never")
+})
